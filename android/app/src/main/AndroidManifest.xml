@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <queries>
+        <!-- The hub that can hold this bubble together with those of the other VitaGrade apps -->
+        <package android:name="com.antreaskouloumis.vitagrade" />
+    </queries>
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/backup"
@@ -58,5 +62,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Open to the hub alone: every call checks who signed the app that makes it -->
+        <provider
+            android:name=".Door"
+            android:authorities="com.antreaskouloumis.wisesnack.door"
+            android:exported="true" />
     </application>
 </manifest>

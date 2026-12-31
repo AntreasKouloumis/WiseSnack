@@ -76,7 +76,7 @@
 
   // ---- What you do ----
   function middle() { const b = $('stage').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * .38]; }
-  function gain(n, x, y) { if (n > 5) Fx.text(x, y - 20, `+${cap(n)}`, 34, '#ffca6a'); Fx.fly(x, y, Fx.middle($('crumbs')), Math.min(16, 1 + Math.round(Math.sqrt(n))), (i) => Sound.star(i)); }
+  function gain(n, x, y) { if (n > 5) Fx.text(x, y - 20, `+${cap(n)}`, 34, '#ffca6a'); Fx.fly(x, y, Fx.middle($('coin')), Math.min(16, 1 + Math.round(Math.sqrt(n))), (i) => Sound.star(i)); }
   const HELLO = { gift: 'Smuggled in from outside.', back: 'You wrote this one. Past you knew things.' };
   function crack() {
     const [x, y] = middle(); slip = L.crack(kit.state, Kit.id(), now(), DEVICE, kit.lab); kit.settle(); kit.save(); open = true; wasGold = slip.gold; burst.v = 1; hero.in = 0;
@@ -161,7 +161,7 @@
     if (slip !== shown) { $('slip').hidden = !slip; if (slip) { $('slip').className = slip.gold ? 'gold' : ''; $('words').textContent = slip.text; $('lucky').textContent = `Lucky numbers ${slip.lucky.join(' ')}`; const e = $('slip'); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } shown = slip; }
     $('kept').hidden = !shelf; if (shelf) drawShelf(); kit.print(); eye.stir();
   }
-  function score() { const s = kit.state, n = L.count(s); $('crumbs').textContent = cap(Game.wallet(Game.revive(s.game), L.earned(s)).have); $('crumbs').title = 'Crumbs'; $('count').textContent = `${cap(n)} read`; }
+  function score() { const s = kit.state, n = L.count(s); $('points').textContent = Game.short(Game.wallet(Game.revive(s.game), L.earned(s)).have); $('count').textContent = `${cap(n)} read`; }
 
   // ---- The Grand Master ----
   const game = Play.open({

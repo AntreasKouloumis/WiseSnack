@@ -35,16 +35,16 @@ open class MainActivity : Activity() {
     protected open val floating = false
     private lateinit var web: WebView
     private var askedOverlay = false
+    @Volatile private var bar = 0 // the navigation bar, in the units of the page
     private var loaded = false
     /** A smuggled cookie that waits for the page. */
     private var cookie: String? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val frame = FrameLayout(this)
+        val frame = Frame()
         web = page()
-        val height = if (floating) (resources.displayMetrics.heightPixels * 0.86).toInt() else MATCH_PARENT
-        frame.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, height, Gravity.BOTTOM))
+        frame.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.BOTTOM))
         if (floating) {
             frame.setOnClickListener { finish() }
             web.clipToOutline = true
@@ -56,7 +56,9 @@ open class MainActivity : Activity() {
         keepClearOfBars(frame)
         setContentView(frame)
         screens += this
-        if (floating) window.setDimAmount(0.6f) else if (state == null) { firstQuestions(); opened(intent) }
+        if (floating) window.setDimAmount(0.6f)
+        if (state == null) firstQuestions()
+        if (state == null && !floating) opened(intent)
     }
 
     override fun onStart() {
@@ -104,6 +106,16 @@ open class MainActivity : Activity() {
 
     // ---------- the page ----------
 
+    /** A sheet covers most of the screen, or all that the keyboard leaves. The same size in all eight apps. */
+    @SuppressLint("ViewConstructor") // only made in code
+    private inner class Frame : FrameLayout(this) {
+        override fun onMeasure(wide: Int, high: Int) {
+            val room = MeasureSpec.getSize(high) - paddingTop - paddingBottom
+            web.layoutParams.height = if (floating) minOf(room, (resources.displayMetrics.heightPixels * 0.86).toInt()) else room
+            super.onMeasure(wide, high)
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun page() = WebView(this).apply {
         setBackgroundColor(getColor(R.color.room))
@@ -142,6 +154,9 @@ open class MainActivity : Activity() {
         private val app = applicationContext
 
         /** This app never reminds anyone. The settings of the page ask all the same. */
+        @JavascriptInterface
+        fun bar() = bar
+
         @JavascriptInterface
         fun nags() = false
 
@@ -213,9 +228,14 @@ open class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
     }
 
-    /** Once, on the first start: reminders, then the bubble. */
+    /** Answered on this phone. The time of the install is part of the name, because a backup brings back the answer from before a reinstall. */
+    private fun asked() = "asked" + packageManager.getPackageInfo(packageName, 0).firstInstallTime
+
+    /** Once after every install, on the first screen, also when the hub opened it: the notifications, then the bubble. */
     private fun firstQuestions() {
-        if (Store.has(this, "asked")) return
+        if (Store.has(this, asked())) return
+        // An update of an app that has its bubble already
+        if (Store.has(this, "bubble") && (Settings.canDrawOverlays(this) || Door.covered(this))) return Store.set(this, asked(), true)
         if (allowed()) offerBubble() else askNotices()
     }
 
@@ -224,13 +244,13 @@ open class MainActivity : Activity() {
         // The running bubble's notification appears only when it is posted again
         if (allowed()) BubbleService.start(this)
         if (results.isEmpty()) return
-        if (!Store.has(this, "asked")) offerBubble()
+        if (!Store.has(this, asked())) offerBubble()
         else if (!allowed()) Toast.makeText(this, R.string.nags_blocked, Toast.LENGTH_LONG).show()
     }
 
     /** Once more when the bubble is on without its notification, because that is also where it turns off. */
     private fun askAboutNotices() {
-        if (allowed() || !Store.has(this, "bubble") || Store.has(this, "toldNotices")) return
+        if (allowed() || !Store.has(this, "bubble") || Store.has(this, "toldNotices") || !Store.has(this, asked())) return
         Store.set(this, "toldNotices", true)
         AlertDialog.Builder(this).setMessage(R.string.notices_ask)
             .setPositiveButton(R.string.allow) { _, _ -> openNotices() }
@@ -244,15 +264,15 @@ open class MainActivity : Activity() {
     }
 
     private fun offerBubble() {
-        Store.set(this, "asked", true)
-        AlertDialog.Builder(this).setMessage(R.string.bubble_offer)
-            .setPositiveButton(R.string.turn_on) { _, _ -> turnBubble(true) }
-            .setNegativeButton(R.string.not_now, null).show()
+        AlertDialog.Builder(this).setMessage(R.string.bubble_offer).setCancelable(false)
+            .setPositiveButton(R.string.turn_on) { _, _ -> Store.set(this, asked(), true); turnBubble(true) }
+            .setNegativeButton(R.string.not_now) { _, _ -> Store.set(this, asked(), true); turnBubble(false) }.show()
     }
 
     private fun turnBubble(on: Boolean) {
         Store.set(this, "bubble", on)
         if (!on) stopService(Intent(this, BubbleService::class.java))
+        else if (Door.covered(this)) { BubbleService.start(this); Toast.makeText(this, R.string.in_hub, Toast.LENGTH_LONG).show() }
         else if (Settings.canDrawOverlays(this)) BubbleService.start(this)
         else {
             askedOverlay = true
@@ -268,10 +288,15 @@ open class MainActivity : Activity() {
     private fun keepClearOfBars(frame: View) {
         if (Build.VERSION.SDK_INT < 30) return
         window.setDecorFitsSystemWindows(false)
-        if (floating) window.navigationBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.isNavigationBarContrastEnforced = false
         frame.setOnApplyWindowInsetsListener { v, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+            v.setPadding(bars.left, bars.top, bars.right, keyboard)
+            // The page runs on behind the navigation bar, as in all eight apps. It only keeps its content above it.
+            bar = if (keyboard > 0) 0 else (bars.bottom / resources.displayMetrics.density).toInt()
+            web.evaluateJavascript("document.documentElement.style.setProperty('--bar', '${bar}px'); dispatchEvent(new Event('resize'))", null)
             WindowInsets.CONSUMED
         }
     }

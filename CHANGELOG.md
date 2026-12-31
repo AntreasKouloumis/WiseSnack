@@ -2,6 +2,11 @@
 
 ## 0.1.0
 
+- The app can live in the VitaGrade hub, which holds the bubbles or tabs of all VitaGrade apps in one. While the hub is on, the app's own bubble or tab stays away.
+- On Windows the page opens inside the hub's window while the hub is on, so there is no second window to fold.
+- The Android app asks for notifications and the bubble after every install. It no longer skips the question when a backup restores the old answer, or when the hub opens it first.
+- The sheet has the same size and runs on behind the navigation bar in all eight apps.
+- The top bar is the same in all eight apps: the heap of crumbs with what you own on the left, the menu and your character on the right. The cookies you read and your shelf are below it.
 - An endless bowl of fortune cookies in 3D. One in twenty is golden.
 - Write your own cookies. They come back weeks later, when you have forgotten them.
 - Pass a cookie on with a code or a link that holds the cookie itself, without a server.

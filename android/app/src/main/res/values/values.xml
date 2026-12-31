@@ -6,6 +6,7 @@
     <string name="turn_off">Turn off</string>
     <string name="not_now">Not now</string>
     <string name="bubble_on">The WiseSnack bubble is on</string>
+    <string name="in_hub">On, inside the VitaGrade hub.</string>
     <string name="notices_ask">Allow notifications? WiseSnack then shows that its bubble is on, with a button to turn it off. It never sends reminders.</string>
     <string name="allow">Allow</string>
     <string name="nags_blocked">Notifications are blocked. Allow them for WiseSnack in Android\'s settings.</string>

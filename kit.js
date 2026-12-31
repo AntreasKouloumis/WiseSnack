@@ -96,9 +96,11 @@
 
     // ---- The phone and the PC ----
     const linked = () => (phone.link() ? JSON.parse(phone.link()) : null);
+    // Android's navigation bar lies over the page, so the content ends above it
+    if (phone && phone.bar) document.documentElement.style.setProperty('--bar', `${phone.bar()}px`);
     function drawPhone() {
       $('bubbleRow').children[0].textContent = onPc ? 'Tab on the screen' : 'Bubble';
-      if (onPc) document.body.classList.toggle('barred', !phone.big());
+      if (onPc) document.body.classList.toggle('barred', !phone.bare());
       else if ($('settings').open && was) { $('bubble').checked = was.bubble = phone.bubble(); $('nags').checked = was.nags = phone.nags(); }
       clearTimeout(sure); sure = 0; const link = linked(), on = onPc ? linkOn : JSON.parse(phone.status()).on;
       $('link').textContent = link ? 'Unpair' : 'Pair with PC';

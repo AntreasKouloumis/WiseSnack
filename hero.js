@@ -109,8 +109,11 @@
   }
 
   const nice = (n) => Math.round(n).toLocaleString('en-US');
+  /** The currency as an object, for the top bar. */
+  function currency(D) { const { M } = D; const crust = (c) => M.stone(c, '#a45f22'); D.box([-.42, -.4, .1], [.86, .72, .7], crust('#eab061'), D.all(D.rotZ(18), D.rotX(22), D.rotY(30)), .26, .2); D.box([.5, -.46, 0], [.66, .62, .62], crust('#dd9a48'), D.all(D.rotZ(-24), D.rotX(-14)), .24, .2); D.box([.08, .42, -.05], [.84, .74, .7], crust('#f4c27a'), D.all(D.rotZ(-12), D.rotX(14), D.rotY(-24)), .28, .22); D.ball([.78, .34, .2], [.15, .13, .14], crust('#eab061')); D.ball([-.72, .3, .2], [.12, .14, .12], crust('#dd9a48')); }
   root.Hero = {
-    name: 'The Grand Master', color: '#3f86ff', ink: '#041532', night: '#060d20', low: '#143a8c', coin: 'crumbs', goal: 'read or write one cookie.', view: { at: [0, -.04], zoom: 1.02 }, small: { zoom: 1.75, at: [0, .42] },
+    money: currency,
+    name: 'The Grand Master', color: '#3f86ff', ink: '#041532', night: '#060d20', low: '#143a8c', coin: 'crumbs', goal: 'read or write one cookie.', view: { at: [0, -.04], zoom: 1.02 }, small: { zoom: 1.95, at: [0, .6] },
     slots: [{ id: 'robe', name: 'Robes', view: { at: [0, -.42], zoom: 1.12 } }, { id: 'beard', name: 'Beards', view: { at: [0, .28], zoom: 1.75 } }, { id: 'beads', name: 'Beads', view: { at: [0, -.12], zoom: 1.9 } }, { id: 'bowl', name: 'Bowls', view: { at: [0, -.42], zoom: 1.75 } }],
     items, badges, earned: (s) => L.earned(s), daily: (s) => L.daily(s), figure, freeze: { name: 'Vow of Silence', a: 'a', price: 400, how: 'Saying nothing for a day is wise too.' },
     heat: { name: 'The Baking Tray', colors: ['#f3d9a0', '#e3a850', '#b86a22', '#7a3a10'], miss: '#0b1530' },

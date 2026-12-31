@@ -155,7 +155,7 @@ class Shell : ApplicationContext
         tray = new NotifyIcon { Icon = AppIcon(), Text = "WiseSnack", Visible = true, ContextMenuStrip = Menu() };
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
         panel.Start();
-        if (Settings.Bubble) panel.Show();
+        if (Settings.Bubble && !Hub.Here) panel.Show();
         if (!quiet) Open();
     }
 
@@ -179,9 +179,10 @@ class Shell : ApplicationContext
         return menu;
     }
 
-    public void Open() => panel.Unfold();
+    /// <summary>Inside the hub when it runs, otherwise in its own window.</summary>
+    public void Open() { if (!Hub.Ask(panel)) panel.Unfold(); }
 
-    public void Toggle() { if (panel.Unfolded) panel.Fold(); else panel.Unfold(); }
+    public void Toggle() { if (panel.Unfolded) panel.Fold(); else Open(); }
 
     public void SetBubble(bool on)
     {

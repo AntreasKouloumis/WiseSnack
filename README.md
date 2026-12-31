@@ -84,6 +84,10 @@ Choose **Pair a phone** in the settings on the PC, under **Phone app**. Then cho
 
 `node --test` runs the tests.
 
+## In the hub
+
+[VitaGrade](https://github.com/AntreasKouloumis/VitaGrade) puts the bubbles or tabs of all its apps into one. While it is on, WiseSnack's own bubble or tab stays away and opens from the hub instead. On Windows its page then opens inside the hub's window. Turn the hub off and it comes back.
+
 ## License
 
 MIT. Made by [Antreas Kouloumis](https://www.antreaskouloumis.com).

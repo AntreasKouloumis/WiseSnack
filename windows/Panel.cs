@@ -21,6 +21,7 @@ class Panel : Form
     static readonly string IconFont = Has("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets",
         TextFont = Has("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
     readonly Shell shell;
+    readonly System.Windows.Forms.Timer hub;
     readonly Image mark = Image.FromStream(typeof(Panel).Assembly.GetManifestResourceStream("web/icon.png")!);
     readonly ToolTip tips = new();
     readonly System.Windows.Forms.Timer clock = new() { Interval = 20000 };
@@ -29,6 +30,8 @@ class Panel : Form
     Brief? brief;
     string tip = "";
     bool open, big, over, quietly = true; // over: the mouse is on the tab
+    IntPtr holder; // the hub's window, while this page stands inside it
+    int under; // the height of the hub's own header and row of apps
     int hover, pressed; // 1 the fold button, 2 the close button, 3 the gear
 
     public Panel(Shell shell)
@@ -45,6 +48,7 @@ class Panel : Form
         DoubleBuffered = true;
         TopMost = true;
         ContextMenuStrip = shell.Menu();
+        hub = Hub.Watch(this, () => Badge, HubChanged);
         // A new day starts at nothing, also while the page rests
         clock.Tick += (_, _) => { Tip(); Invalidate(); };
         clock.Start();
@@ -81,6 +85,7 @@ class Panel : Form
         core.WebResourceRequested += (_, e) => Serve(core, e);
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Home)) e.Cancel = true; };
         core.NewWindowRequested += OpenPane;
+        core.NavigationCompleted += (_, _) => Tell(); // the hub may have taken the page in while it loaded
         core.WebMessageReceived += (_, e) => Handle_(e.WebMessageAsJson);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge());
         core.Navigate(Home + "index.html");
@@ -119,7 +124,7 @@ class Panel : Form
             : core.Environment.CreateWebResourceResponse(file, 200, "OK", $"Content-Type: {type}\nCache-Control: no-store");
     }
 
-    string Values() => JsonSerializer.Serialize(new { name = Environment.MachineName, bubble = shell.Settings.Bubble, place = new { corner = shell.Settings.Corner, x = shell.Settings.PadX, y = shell.Settings.PadY }, startup = Startup.On, big, link = shell.Settings.GetLink(), relay = shell.Settings.Relay() });
+    string Values() => JsonSerializer.Serialize(new { name = Environment.MachineName, bubble = shell.Settings.Bubble, place = new { corner = shell.Settings.Corner, x = shell.Settings.PadX, y = shell.Settings.PadY }, startup = Startup.On, big, bare = Bare, link = shell.Settings.GetLink(), relay = shell.Settings.Relay() });
 
     /// <summary>The same object the Android app gives the page. It answers at once from a copy of the settings.</summary>
     string Bridge() => $$"""
@@ -129,7 +134,7 @@ class Panel : Form
           return {
             kind: () => 'pc', name: () => v.name, buzz() {}, ready() {}, brief: (s) => send('brief', s), hide: () => send('hide', ''), fitPane: (width, height) => send('pane', { width, height }), relay: () => v.relay, setRelay: set('relay'),
             bubble: () => v.bubble, setBubble: set('bubble'), startup: () => v.startup, setStartup: set('startup'),
-            big: () => v.big, setBig: set('big'), place: () => v.place, setPlace: set('place'), link: () => v.link, setLink: set('link'),
+            big: () => v.big, bare: () => v.bare, setBig: set('big'), place: () => v.place, setPlace: set('place'), link: () => v.link, setLink: set('link'),
             tell(next) { Object.assign(v, next); if (window.WiseSnack) WiseSnack.drawPhone(); },
           };
         })();
@@ -159,7 +164,9 @@ class Panel : Form
     // ---------- the header, which is the whole tab when folded ----------
 
     int S(float v) => (int)MathF.Round(v * DeviceDpi / 96);
-    int Head => big ? 0 : S(HeadHeight);
+    int Head => Bare ? 0 : S(HeadHeight);
+    /// <summary>The page fills the window, without this app's own header.</summary>
+    bool Bare => big || holder != 0;
     // The close button is as far from the side as from the top. Folded, the arrow is narrower, so a number fits beside it. Same in LaunchWick and RibbonFeed.
     Rectangle CloseSpot => new(ClientSize.Width - S(33), S(3), S(30), S(26));
     Rectangle FoldSpot => open ? new(ClientSize.Width - S(65), S(3), S(30), S(26)) : new(ClientSize.Width - S(57), S(3), S(24), S(26));
@@ -177,7 +184,7 @@ class Panel : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        if (big) return;
+        if (Bare) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -223,7 +230,7 @@ class Panel : Form
         TextRenderer.DrawText(g, glyph, font, spot, back == null ? Ash : Bone, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
-    int Under(Point p) => big ? 0 : FoldSpot.Contains(p) ? 1 : CloseSpot.Contains(p) ? 2 : open && GearSpot.Contains(p) ? 3 : 0;
+    int Under(Point p) => Bare ? 0 : FoldSpot.Contains(p) ? 1 : CloseSpot.Contains(p) ? 2 : open && GearSpot.Contains(p) ? 3 : 0;
 
     void Over(bool now) { if (now == over) return; over = now; Invalidate(); }
 
@@ -242,7 +249,7 @@ class Panel : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.Button != MouseButtons.Left || big) return;
+        if (e.Button != MouseButtons.Left || Bare) return;
         pressed = Under(e.Location);
         if (pressed != 0) return;
         var before = Location;
@@ -256,7 +263,7 @@ class Panel : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.Button != MouseButtons.Left || big) return;
+        if (e.Button != MouseButtons.Left || Bare) return;
         int on = pressed == Under(e.Location) ? pressed : 0;
         pressed = 0;
         if (on == 1) shell.Toggle(); else if (on == 2) BeginInvoke(shell.Quit); else if (on == 3) ShowSettings();
@@ -277,20 +284,47 @@ class Panel : Form
         web?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
     }
 
-    /// <summary>Back to the tab, or out of sight when the tab is off.</summary>
+    /// <summary>The hub came or went: the folded tab hides, or comes back without taking the keyboard.</summary>
+    void HubChanged() { if (holder != 0 && !Hub.Here) { holder = 0; Tell(); } else if (Unfolded) return; quietly = true; Fold(); }
+
+    /// <summary>The hub shows this page inside its own window, below [top], or lets go of it with 0. It calls again when it moves.</summary>
+    void HubHolds(IntPtr hub, int top)
+    {
+        if (top == 0) { if (holder == 0) return; holder = 0; Fold(); Tell(); return; }
+        bool first = holder == 0;
+        if (first && big) SetBig(false, false);
+        (holder, under, open) = (hub, top, true);
+        Place();
+        if (!first && Visible) return;
+        quietly = false;
+        Show();
+        LayWeb();
+        Tell();
+        Activate();
+        web?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
+    }
+
+    /// <summary>This page leaves the hub's window by itself, so the hub folds.</summary>
+    void LeaveHub() { if (holder == 0) return; PostMessage(holder, Hub.Hold, Handle, 0); holder = 0; Tell(); }
+
+    /// <summary>What the folded tab shows beside the name. The hub shows it in its list.</summary>
+    public (string Text, Color Color) Badge => brief is { Eaten: > 0 } ? (brief.Eaten.ToString(), Signal) : ("", Signal);
+
+    /// <summary>Back to the tab, or out of sight when the tab is off or the hub holds it.</summary>
     public void Fold()
     {
+        LeaveHub();
         if (big) SetBig(false, false);
         open = false;
         LayWeb();
-        if (shell.Settings.Bubble) { Place(); if (!Visible) Show(); } else Hide();
+        if (shell.Settings.Bubble && !Hub.Here) { Place(); if (!Visible) Show(); } else Hide();
     }
 
     /// <summary>The page keeps its size behind the folded tab, so unfolding shows it at once. Out of sight it rests: no sound, no drawing.</summary>
     void LayWeb()
     {
         if (web == null) return;
-        var spot = big ? ClientRectangle : new Rectangle(new Point(0, Head), OpenSize - new Size(0, Head));
+        var spot = Bare ? ClientRectangle : new Rectangle(new Point(0, Head), OpenSize - new Size(0, Head));
         if (WindowState != FormWindowState.Minimized && web.Bounds != spot) web.Bounds = spot;
         web.IsVisible = Unfolded;
         Invalidate();
@@ -307,6 +341,13 @@ class Panel : Form
     void Place()
     {
         if (big) return;
+        if (holder != 0)
+        {
+            if (!GetWindowRect(holder, out var hub)) return;
+            int rim = S(Hub.Rim);
+            Bounds = new Rectangle(hub.Left + rim, hub.Top + under, hub.Right - hub.Left - 2 * rim, hub.Bottom - hub.Top - under - rim);
+            return;
+        }
         var s = shell.Settings;
         var area = Area;
         if (IsHandleCreated && !area.Contains(Location)) Location = area.Location; // on the right screen first, because each one has its own scale
@@ -359,6 +400,7 @@ class Panel : Form
     void SetBig(bool on, bool unfolded = true)
     {
         if (big == on) return;
+        LeaveHub();
         big = on;
         // The big window belongs in Alt+Tab, the tab does not
         bool seen = Visible;
@@ -386,10 +428,10 @@ class Panel : Form
     // ---------- the window ----------
 
     protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (Visible) Place(); LayWeb(); }
-    protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (big) LayWeb(); }
+    protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (Bare) LayWeb(); }
     protected override void OnMove(EventArgs e) { base.OnMove(e); web?.NotifyParentWindowPositionChanged(); }
     protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); if (!big) BeginInvoke(() => { Place(); LayWeb(); }); }
-    protected override void OnActivated(EventArgs e) { base.OnActivated(e); if (Unfolded) web?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); }
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); if (Unfolded) web?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); if (holder != 0) PostMessage(holder, Hub.Hold, Handle, 1); }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
@@ -409,17 +451,21 @@ class Panel : Form
 
     protected override void WndProc(ref Message m)
     {
+        if (m.Msg == Hub.Hold) { HubHolds(m.WParam, (int)m.LParam); return; }
         base.WndProc(ref m);
         if (m.Msg == 0x7E && Visible) { Place(); LayWeb(); } // the screens changed
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { clock.Dispose(); tips.Dispose(); pane?.Dispose(); web?.Close(); web = null; }
+        if (disposing) { hub.Dispose(); clock.Dispose(); tips.Dispose(); pane?.Dispose(); web?.Close(); web = null; }
         base.Dispose(disposing);
     }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int what, ref int value, int size);
+    struct Edges { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Edges edges);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int message, int w, int l);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int what);
