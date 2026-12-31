@@ -1,0 +1,391 @@
+package com.antreaskouloumis.wisesnack
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.Choreographer
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.view.animation.AnticipateInterpolator
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/**
+ * The bubble over other apps: the icon in a glass ball, with a ring that fills in the three steps of The Circle. A tap
+ * opens the panel, a drag or a throw moves it, and dropping it on the cross turns it off.
+ */
+class BubbleService : Service() {
+    private val windows by lazy { getSystemService(WindowManager::class.java) }
+    private val prefs by lazy { getSharedPreferences("place", Context.MODE_PRIVATE) }
+    private var bubble: View? = null
+    private var ball: View? = null
+    private var face: View? = null
+    private var marks: Marks? = null
+    private var shown = false
+    private var cross: CrossView? = null
+    private var leaving = false
+    private val place = overlay(SIZE + 2 * ROOM).apply { gravity = Gravity.TOP or Gravity.START }
+
+    // Touchable, because Android makes a window that lets touches through 20% transparent. It only shows during a drag.
+    private val crossPlace = overlay(CROSS_WINDOW).apply { gravity = Gravity.TOP or Gravity.START }
+
+    // Android sends this every minute while the screen is on, and right after it turns on
+    private val minute = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            draw()
+            // What the PC did while the phone slept arrives now
+            Link.hurry()
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        running = this
+        registerReceiver(minute, IntentFilter(Intent.ACTION_TIME_TICK).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (Build.VERSION.SDK_INT >= 34) startForeground(Notice.BUBBLE_ID, Notice.bubble(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(Notice.BUBBLE_ID, Notice.bubble(this))
+        if (intent?.action == OFF) Store.set(this, "bubble", false)
+        if (!Store.has(this, "bubble") || !Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        Link.hold(this, this)
+        show()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running = null
+        Link.release(this)
+        glide.stop()
+        unregisterReceiver(minute)
+        bubble?.let { windows.removeView(it) }
+        bubble = null
+        cross?.let { windows.removeView(it) }
+        cross = null
+        super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        settle()
+    }
+
+    // ---------- what the bubble shows ----------
+
+    private fun draw() {
+        val view = bubble ?: return
+        val marks = marks ?: return
+        if (leaving) return
+        // The app and the panel do not need the bubble on top of them
+        val wanted = Store.screens == 0
+        if (wanted != shown) {
+            shown = wanted
+            if (wanted) popIn() else popOut { view.visibility = View.GONE }
+        }
+        val today = LocalDate.now()
+        val brief = Store.brief(this)
+        marks.steps = brief?.steps(today) ?: 0
+        marks.invalidate()
+        view.contentDescription = "${getString(R.string.app_name)}: ${marks.steps} of 3 steps today"
+    }
+
+    /** What WiseSnack adds to the glass: a ring that fills in three steps, like The Circle of the day. No number, because this app calms people down. */
+    private class Marks(context: Context) : View(context) {
+        var steps = 0
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val unit = resources.displayMetrics.density
+
+        override fun onDraw(canvas: Canvas) {
+            val mid = width / 2f
+            val ring = SIZE / 2 * unit + 1.25f * unit
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.5f * unit
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = context.getColor(R.color.track)
+            canvas.drawCircle(mid, mid, ring, paint)
+            paint.color = context.getColor(R.color.fire)
+            if (steps > 0) canvas.drawArc(mid - ring, mid - ring, mid + ring, mid + ring, -90f, 120f * steps, false, paint)
+        }
+    }
+
+    // ---------- moving it, the same way as the bubbles of its sibling apps ----------
+
+    @SuppressLint("ClickableViewAccessibility") // the listener calls performClick
+    private fun show() {
+        if (bubble != null) return draw()
+        // The window is larger than the ball, so its shadow, its marks and its bounce are not cut off
+        val view = FrameLayout(this)
+        val all = FrameLayout(this)
+        val inner = FrameLayout(this)
+        inner.addView(LensView(this, dp(SIZE) / 2f))
+        marks = Marks(this).also { inner.addView(it) }
+        all.addView(inner)
+        view.addView(all)
+        view.visibility = View.GONE
+        view.setOnClickListener { startActivity(PanelActivity.intent(this), PanelActivity.motion(this)) }
+        view.setOnTouchListener(Drag())
+        bubble = view
+        ball = all
+        face = inner
+        // Added first, so the bubble lies on top of it
+        cross = CrossView(this, getColor(R.color.ember), getColor(R.color.fire), getColor(R.color.bone)).also {
+            it.visibility = View.GONE
+            windows.addView(it, crossPlace)
+        }
+        windows.addView(view, place)
+        settle()
+        draw()
+    }
+
+    private fun popIn() {
+        val view = bubble ?: return
+        if (view.visibility != View.VISIBLE) {
+            view.visibility = View.VISIBLE
+            ball?.scaleX = 0.4f
+            ball?.scaleY = 0.4f
+        }
+        // An empty end action also drops the one of a pop out that is still running
+        scale(1f, 260, OvershootInterpolator(2.5f)) {}
+    }
+
+    private fun popOut(then: () -> Unit) = scale(0f, 110, DecelerateInterpolator(), then)
+
+    private fun scale(to: Float, time: Long, curve: android.animation.TimeInterpolator, then: () -> Unit) {
+        ball?.animate()?.scaleX(to)?.scaleY(to)?.setDuration(time)?.setInterpolator(curve)?.withEndAction(then)
+    }
+
+    /** Against the side it was dropped on, at the same relative height on any screen. */
+    private fun settle() {
+        glide.stop()
+        val (x, y) = home()
+        move(x, y)
+    }
+
+    private fun home(): Pair<Int, Int> {
+        val screen = screen()
+        val x = if (prefs.getBoolean("left", false)) dp(EDGE) else screen.width() - dp(SIZE + EDGE)
+        return x to (prefs.getFloat("height", 0.425f) * screen.height()).toInt().coerceIn(dp(48), maxOf(dp(48), screen.height() - dp(SIZE + 64)))
+    }
+
+    // Where the ball is; its window starts a little before it
+    private val ballX get() = place.x + dp(ROOM)
+    private val ballY get() = place.y + dp(ROOM)
+
+    private fun move(x: Int, y: Int) {
+        place.x = x - dp(ROOM)
+        place.y = y - dp(ROOM)
+        bubble?.let { windows.updateViewLayout(it, place) }
+    }
+
+    /** Springs the bubble to a place, one step per frame. */
+    private inner class Glide : Choreographer.FrameCallback {
+        private val x = Spring()
+        private val y = Spring()
+        private var last = 0L
+        var running = false
+            private set
+
+        fun to(toX: Int, toY: Int, speedX: Float? = null, speedY: Float? = null) {
+            if (!ValueAnimator.areAnimatorsEnabled()) return move(toX, toY)
+            if (!running) { x.at = ballX.toFloat(); y.at = ballY.toFloat(); x.speed = 0f; y.speed = 0f }
+            speedX?.let { x.speed = it }
+            speedY?.let { y.speed = it }
+            x.target = toX.toFloat()
+            y.target = toY.toFloat()
+            if (running) return
+            running = true
+            last = System.nanoTime()
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        fun stop() {
+            running = false
+            Choreographer.getInstance().removeFrameCallback(this)
+        }
+
+        override fun doFrame(now: Long) {
+            if (!running) return
+            val seconds = ((now - last) / 1e9f).coerceAtLeast(0f)
+            last = maxOf(last, now)
+            x.advance(seconds)
+            y.advance(seconds)
+            // A bounce may go a little over the edge, never out of sight
+            val screen = screen()
+            val over = dp(12).toFloat()
+            x.keepIn(-over, screen.width() - dp(SIZE) + over)
+            y.keepIn(0f, (screen.height() - dp(SIZE)).toFloat())
+            move(Math.round(x.at), Math.round(y.at))
+            if (x.resting && y.resting) running = false else Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private val glide = Glide()
+
+    private inner class Drag : View.OnTouchListener {
+        private val slop = ViewConfiguration.get(this@BubbleService).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var fromX = 0
+        private var fromY = 0
+        private var moving = false
+        private var held = false
+        private var speed: VelocityTracker? = null
+
+        override fun onTouch(view: View, e: MotionEvent): Boolean {
+            if (leaving) return true
+            // Measured on the screen, because the view moves along with the finger
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) { speed?.recycle(); speed = VelocityTracker.obtain() }
+            val onScreen = MotionEvent.obtain(e)
+            onScreen.offsetLocation(e.rawX - e.x, e.rawY - e.y)
+            speed?.addMovement(onScreen)
+            onScreen.recycle()
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    glide.stop()
+                    downX = e.rawX; downY = e.rawY; fromX = ballX; fromY = ballY; moving = false; held = false
+                    scale(0.88f, 70, DecelerateInterpolator()) {}
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (!moving && hypot(dx, dy) < slop) return true
+                    if (!moving) { moving = true; showCross(); scale(1.06f, 160, OvershootInterpolator(2f)) {} }
+                    follow(view, fromX + dx.toInt(), fromY + dy.toInt())
+                }
+                MotionEvent.ACTION_UP -> {
+                    speed?.computeCurrentVelocity(1000, 8000f)
+                    if (moving) drop(held, speed?.xVelocity ?: 0f, speed?.yVelocity ?: 0f)
+                    else { popIn(); view.performClick() }
+                    end()
+                }
+                MotionEvent.ACTION_CANCEL -> { hideCross(); popIn(); home().let { (x, y) -> glide.to(x, y) }; end() }
+            }
+            return true
+        }
+
+        private fun end() { speed?.recycle(); speed = null }
+
+        /** Under the finger, or in the cross as long as the finger is near it. */
+        private fun follow(view: View, x: Int, y: Int) {
+            val near = onCross(x, y)
+            crossAt().let { (cx, cy) -> cross?.follow((x + dp(SIZE) / 2 - cx).toFloat(), (y + dp(SIZE) / 2 - cy).toFloat(), near) }
+            if (near != held) {
+                held = near
+                if (near) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                scale(if (near) 0.8f else 1.06f, 160, OvershootInterpolator(2f)) {}
+            }
+            when {
+                near -> crossAt().let { (cx, cy) -> glide.to(cx - dp(SIZE) / 2, cy - dp(SIZE) / 2) }
+                // On its way back from the cross to the finger
+                glide.running -> glide.to(x, y)
+                else -> move(x, y)
+            }
+        }
+    }
+
+    private fun drop(off: Boolean, speedX: Float, speedY: Float) {
+        if (off) {
+            leaving = true
+            Store.set(this, "bubble", false)
+            cross?.swallow()
+            scale(0f, 190, AnticipateInterpolator(1.5f)) {
+                bubble?.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                cross?.burst { stopSelf() } ?: stopSelf()
+            }
+            return
+        }
+        hideCross()
+        // A throw lands where it was heading
+        val screen = screen()
+        prefs.edit()
+            .putBoolean("left", ballX + dp(SIZE) / 2 + speedX * 0.15f < screen.width() / 2)
+            .putFloat("height", ((ballY + speedY * 0.12f) / screen.height()).coerceIn(0f, 1f)).apply()
+        popIn()
+        val (x, y) = home()
+        glide.to(x, y, speedX, speedY)
+    }
+
+    private fun showCross() {
+        val view = cross ?: return
+        val (x, y) = crossAt()
+        crossPlace.x = x - dp(CROSS_WINDOW) / 2
+        crossPlace.y = y - dp(CROSS_WINDOW) / 2
+        windows.updateViewLayout(view, crossPlace)
+        view.visibility = View.VISIBLE
+        view.rise()
+    }
+
+    private fun hideCross() {
+        val view = cross ?: return
+        view.sink { view.visibility = View.GONE }
+    }
+
+    /** The middle of the cross. */
+    private fun crossAt() = screen().let { it.width() / 2 to it.height() - dp(72) - dp(CROSS) / 2 }
+
+    private fun onCross(x: Int, y: Int): Boolean {
+        val (cx, cy) = crossAt()
+        return abs(x + dp(SIZE) / 2 - cx) < dp(60) && abs(y + dp(SIZE) / 2 - cy) < dp(60)
+    }
+
+    // ---------- small helpers ----------
+
+    private fun overlay(size: Int) = WindowManager.LayoutParams(
+        dp(size), dp(size), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT
+    )
+
+    private fun screen(): Rect =
+        if (Build.VERSION.SDK_INT >= 30) windows.maximumWindowMetrics.bounds
+        else resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
+
+    private fun dp(value: Int) = (value * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
+
+    companion object {
+        const val OFF = "off"
+        private const val SIZE = 42
+        private const val ROOM = 11
+        private const val CROSS = 72
+        private const val CROSS_WINDOW = 200
+        private const val EDGE = 8
+        private var running: BubbleService? = null
+
+        /** Draws the bubble again after a change in the app. */
+        fun refresh() { running?.draw() }
+
+        /** Shows the bubble when it is turned on and allowed. */
+        fun start(context: Context) {
+            if (Store.has(context, "bubble") && Settings.canDrawOverlays(context))
+                context.startForegroundService(Intent(context, BubbleService::class.java))
+        }
+    }
+}

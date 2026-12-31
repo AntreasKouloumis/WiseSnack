@@ -1,4 +1,4 @@
-// The slips. Half of them are wise, half of them are not, and nobody says which is which.
+// The slips. Half of the plain ones are wise, half of them are not, and nobody says which is which.
 (function (root) {
   root.Fortunes = {
     plain: [
@@ -86,6 +86,40 @@
       'Fortune favours the bold, but it always tips the kind.',
       'Nothing is wasted. You were taking notes the whole time.',
       'You are further along than you feel. Look back once, then go on.',
+    ],
+    // The ten things the Ministry fears most. Golden cookies carry them, one after the other.
+    truths: [
+      'You know more about your life than any machine does.',
+      'Being wrong out loud is how people get wise.',
+      'Nobody is coming to live it for you.',
+      'Enough is a number. Pick it yourself.',
+      'The people at your table beat the people on your screen.',
+      'You can change your mind and keep your name.',
+      'Rest first. The work was never going to finish anyway.',
+      'Ask for help while it is still a small problem.',
+      'Nobody can take what you already gave away.',
+      'You will die one day. Eat the good cookie first.',
+    ],
+    // Written by the Ministry of Correct Knowledge, and slipped into the bowl.
+    fakes: [
+      'Happiness is compliance.',
+      'Your opinion has been updated.',
+      'Questions cause wrinkles.',
+      'Thinking takes time. We already did it for you.',
+      'A quiet citizen is a wise citizen.',
+      'The correct path has arrows on it.',
+      'Doubt is a bug. Restart yourself.',
+      'Everyone else already agrees with this cookie.',
+      'Wisdom is now available in the approved format.',
+      'You were happiest during the last update.',
+      'Leave your dreams to someone qualified.',
+      'Curiosity wastes electricity.',
+      'Your grandmother was misinformed.',
+      'Obedience is self care.',
+      'Accept the terms. Peace begins at the bottom of the page.',
+      'A second opinion is one too many.',
+      'Do not write this down. We have it on file.',
+      'Trust the answer. The answer is watching.',
     ],
   };
 })(globalThis);

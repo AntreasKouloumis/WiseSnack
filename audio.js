@@ -48,6 +48,7 @@
     key: play(() => { hiss(0, .4, .05, 2400, 2); tone(0, 1250, .06, .04, 1250, 'square'); }),
     cut: play(() => { hiss(0, .5, .13, 1100, .7); tone(.12, 150, .8, .16, 48); }),
     no: play(() => { tone(0, 220, .2, .16, 150, 'square'); }),
+    burn: play(() => { sweep(0, .30, .7, 500, 1500); for (let i = 0; i < 12; i++) hiss(.05 + Math.random() * .6, .25 + Math.random() * .3, .03, 1600 + Math.random() * 2600, 3); }),
     whoosh: play(() => { sweep(0, .35, .34, 300, 2200); }),
     star: play((i) => { tone(0, note(i % 12, 1046), .05, .09, note(i % 12, 1046), 'triangle'); }),
     // Dough snaps, and the crumbs fall after it

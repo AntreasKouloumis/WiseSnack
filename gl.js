@@ -70,7 +70,7 @@ void main() { vec4 w = M * vec4(p, 1.); vW = w.xyz; vL = p; vT = t; vN = mat3(M[
   const NOISE = `float hash(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
   // A studio: a large soft lamp at the upper left, a thin one at the right, and light in the colour of the app from below.
-  // kind: 0 plain, 1 baked dough, 2 thin glass, 3 light, 4 pie (tone 1 is crust, 0 is filling), 5 wood
+  // kind: 0 plain, 1 baked dough, 2 thin glass, 3 light, 4 pie (tone 1 is crust, 0 is filling), 5 wood, 6 stripes, 7 dots, 8 stone
   const FRAG = `precision highp float; varying vec3 vN, vW, vL; varying vec2 vT; uniform vec4 base, spot, mat; uniform vec3 glow, low, warm; uniform float kind, dim;
 ${NOISE}
 vec3 room(vec3 d, float r) { float s = mix(.02, .55, r), a = dot(d, normalize(vec3(-.55, .72, .50))), b = dot(d, normalize(vec3(.93, .12, .32))), c = dot(d, normalize(vec3(-.2, .95, -.3)));
@@ -80,6 +80,9 @@ void main() {
   vec3 body = base.rgb; float rough = mat.x, metal = mat.y, a = base.a, coat = mat.z;
   if (kind == 1.) { float g = noise(vL * 7.) * .6 + noise(vL * 19.) * .4, f = noise(vL * 60.); float brown = clamp(vT.x * 1.05 + (g - .5) * .55, 0., 1.); body = mix(base.rgb, spot.rgb, brown * brown * (3. - 2. * brown)); body *= .90 + .2 * f; N = normalize(N + (vec3(noise(vL * 34.), noise(vL * 34. + 7.), noise(vL * 34. + 13.)) - .5) * .16); rough += .12 * f; }
   if (kind == 4.) { float g = noise(vec3(vL.xz * 9., vL.y * 14.)), f = noise(vL * 44.), k = smoothstep(.35, .65, vT.x); vec3 crust = spot.rgb * (.78 + .42 * g) * (.92 + .16 * f), fill = base.rgb * (.80 + .45 * noise(vL * 5.)); body = mix(fill, crust, k); rough = mix(.16, .62, k); coat = mix(.9, .15, k); N = normalize(N + (vec3(g, noise(vL * 12. + 5.), noise(vL * 12. + 9.)) - .5) * mix(.22, .30, k)); }
+  if (kind == 6.) body = mix(base.rgb, spot.rgb, smoothstep(.42, .5, abs(fract(vL.y * mat.w * 10.) - .5) * 2.));
+  if (kind == 7.) { vec3 q = fract(vL * 5.) - .5; body = mix(spot.rgb, base.rgb, smoothstep(.26, .31, length(q))); }
+  if (kind == 8.) { float g = noise(vL * 9.) * .6 + noise(vL * 27.) * .4; body = mix(base.rgb, spot.rgb, smoothstep(.35, .7, g)); }
   if (kind == 5.) { float w = noise(vec3(vL.x * 3., vL.y * 22., vL.z * 3.)) * .5 + .5 * noise(vec3(vL.x * 9., vL.y * 3., vL.z * 9.)); body = mix(base.rgb, spot.rgb, w); }
   float nv = max(dot(N, V), 0.), F = .04 + .96 * pow(1. - nv, 5.); vec3 R = reflect(-V, N), L = normalize(vec3(-.55, .72, .50));
   float key = clamp(dot(N, L) * (1. - mat.w * .5) + mat.w * .5, 0., 1.), sky = .5 + .5 * N.y;
