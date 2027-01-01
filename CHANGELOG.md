@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The Android app saves battery. It connects to the PC when you open it, and sleeps again 15 seconds after you close it. Before, the bubble kept a connection open all day.
 - The app can live in the VitaGrade hub, which holds the bubbles or tabs of all VitaGrade apps in one. While the hub is on, the app's own bubble or tab stays away.
 - On Windows the page opens inside the hub's window while the hub is on, so there is no second window to fold.
 - The Android app asks for notifications and the bubble after every install. It no longer skips the question when a backup restores the old answer, or when the hub opens it first.

@@ -22,12 +22,12 @@ import java.util.concurrent.Executors
 
 /**
  * The connection to the PC. It lives in sync.html, a page without a screen, so it works while the app is closed
- * and uses the same merge rules as the PC. It runs while anything holds it: a screen, the bubble or a reminder.
+ * and uses the same merge rules as the PC. To spare the battery it runs only while something holds it: a screen or the open hub.
  */
 object Link {
     private val main = Handler(Looper.getMainLooper())
     private val holders = mutableSetOf<Any>()
-    private val end = Runnable { close() }
+    private val end = Runnable { close(); MainActivity.restAll() }
 
     private fun close() {
         web?.let { it.context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); it.destroy() }
@@ -62,10 +62,10 @@ object Link {
         run("Link.hurry()")
     }
 
-    /** The page stays a little longer, so the last change still gets out. */
+    /** The page stays a little longer, so the last change still gets out, also when the panel was open for a second only. */
     fun release(holder: Any) {
         holders -= holder
-        if (holders.isEmpty()) main.postDelayed(end, 5000)
+        if (holders.isEmpty()) main.postDelayed(end, LINGER)
     }
 
     fun pair(c: Context, code: String) {
@@ -118,6 +118,7 @@ object Link {
                 @JavascriptInterface
                 fun say(text: String) { main.post { Toast.makeText(app, text, Toast.LENGTH_LONG).show() } }
             }, "WiseSnackApp")
+            resumeTimers() // stopped for all pages of the app while nobody looks
             loadUrl(HOME + "sync.html")
         }
         app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
@@ -127,6 +128,7 @@ object Link {
         if (loaded) web?.evaluateJavascript(script, null) else waiting += script
     }
 
+    private const val LINGER = 15_000L
     const val HOME = "https://appassets.androidplatform.net/"
 }
 

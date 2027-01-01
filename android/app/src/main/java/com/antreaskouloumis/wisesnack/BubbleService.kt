@@ -36,6 +36,7 @@ import kotlin.math.hypot
 /**
  * The bubble over other apps: the icon in a glass ball, with a ring that fills in the three steps of The Circle. A tap
  * opens the panel, a drag or a throw moves it, and dropping it on the cross turns it off.
+ * It holds no connection to the PC: that opens with the panel, and closes soon after it.
  */
 class BubbleService : Service() {
     private val windows by lazy { getSystemService(WindowManager::class.java) }
@@ -56,8 +57,6 @@ class BubbleService : Service() {
     private val minute = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             draw()
-            // What the PC did while the phone slept arrives now
-            Link.hurry()
         }
     }
 
@@ -77,14 +76,12 @@ class BubbleService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        Link.hold(this, this)
         show()
         return START_STICKY
     }
 
     override fun onDestroy() {
         running = null
-        Link.release(this)
         glide.stop()
         unregisterReceiver(minute)
         bubble?.let { windows.removeView(it) }
