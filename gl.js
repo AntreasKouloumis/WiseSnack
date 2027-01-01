@@ -75,6 +75,8 @@ float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f)
 ${NOISE}
 vec3 room(vec3 d, float r) { float s = mix(.02, .55, r), a = dot(d, normalize(vec3(-.55, .72, .50))), b = dot(d, normalize(vec3(.93, .12, .32))), c = dot(d, normalize(vec3(-.2, .95, -.3)));
   return low * mix(1.25, .35, smoothstep(-.9, .6, d.y)) + warm * (.10 + .10 * d.y) + warm * mix(3.4, 1.15, r) * smoothstep(.86 - s, .86 + s, a) + warm * mix(1.5, .4, r) * smoothstep(.93 - s * .7, .93 + s * .7, b) + warm * .5 * smoothstep(.8 - s, .8 + s, c); }
+/** No shadows of its own in this scene: how much of the lamp and of the sky gets here. */
+vec2 lamps(vec3 w, vec3 N) { return vec2(1.); }
 void main() {
   vec3 N = normalize(vN), V = normalize(vec3(0., 0., ${EYE}.) - vW); if (dot(N, V) < 0.) N = -N;
   vec3 body = base.rgb; float rough = mat.x, metal = mat.y, a = base.a, coat = mat.z;
@@ -84,6 +86,20 @@ void main() {
   if (kind == 7.) { vec3 q = fract(vL * 5.) - .5; body = mix(spot.rgb, base.rgb, smoothstep(.26, .31, length(q))); }
   if (kind == 8.) { float g = noise(vL * 9.) * .6 + noise(vL * 27.) * .4; body = mix(base.rgb, spot.rgb, smoothstep(.35, .7, g)); }
   if (kind == 5.) { float w = noise(vec3(vL.x * 3., vL.y * 22., vL.z * 3.)) * .5 + .5 * noise(vec3(vL.x * 9., vL.y * 3., vL.z * 9.)); body = mix(base.rgb, spot.rgb, w); }
+  if (kind == 10.) {
+    // Paint like on a game figure: a soft warm lamp from the upper left that casts shadows, a cool sky, saturated shade and a line of light around the far edge
+    vec3 c = kind == 10. ? mix(base.rgb, spot.rgb, clamp(vT.y, 0., 1.)) : body, L = normalize(vec3(-.50, .72, .55)); vec2 reach = lamps(vW, N); float open = (1. - .80 * clamp(vT.x, 0., 1.)) * mix(.30, 1., reach.y), top = max(c.r, max(c.g, c.b)), nl = dot(N, L);
+    float day = smoothstep(-.28, .92, nl) * mix(.16, 1., reach.x); vec3 hue = c / max(top, .02), shade = c * mix(vec3(.30, .26, .46), hue * .52, .55);
+    vec3 t = mix(shade, c * vec3(1.13, 1.05, .94), day) * mix(.42, 1., open); t += c * vec3(.16, .20, .30) * (.5 + .5 * N.y) * open; t += low * (c + .05) * 1.5 * max(0., -N.y * .8 + .15) * open;
+    t += c * vec3(.30, .05, .02) * mat.w * (1. - abs(day * 2. - .85)) * step(abs(day * 2. - .85), 1.);
+    if (mat.y > .5) { // Metal: a dark horizon, a bright sky above it and a broad glint
+      vec3 Q = reflect(-V, N); float h = Q.y * .86 - Q.x * .42 + Q.z * .16, sun = smoothstep(.60, .92, h) * mix(.35, 1., reach.x), sheen = smoothstep(.28, .48, h) * (1. - smoothstep(.60, .76, h)), warmth = step(c.b * 1.6, c.r);
+      vec3 dark = c * mix(vec3(.17, .20, .28), vec3(.40, .19, .07), warmth), peak = mix(vec3(1.02), mix(c * 1.25, vec3(1.08, .98, .70), .55), warmth);
+      t = mix(dark, c * .95, smoothstep(-.50, .50, h)); t = mix(t, mix(c, peak, .42), sheen * .7); t = mix(t, peak, sun * .88); t = mix(t, dark, (1. - smoothstep(.02, .19, abs(h - .12))) * .55); t *= mix(.45, 1., open) * mix(.72, 1., reach.x); }
+    float nv = max(dot(N, V), 0.), edge = pow(1. - nv, 3.) * smoothstep(-.05, .75, dot(N, normalize(vec3(.66, .50, -.12)))) * open, sky = pow(1. - nv, 4.) * (.5 + .5 * N.y) * open; t += (warm * .50 + low * 1.1) * edge * (.42 + .58 * top) + vec3(.35, .45, .65) * sky * .22 * (.3 + top);
+    vec3 H = normalize(L + V); float s = kind == 10. ? mat.x : .2, nh = max(dot(N, H), 0.); t += warm * (pow(nh, 9.) * .07 * (.3 + top) + pow(nh, mix(14., 130., s)) * mix(.0, .85, s * s)) * (1. - mat.y) * mix(.15, 1., reach.x) * open;
+    t += glow; t *= dim; t = t / (1. + max(t.r, max(t.g, t.b)) * .16) * 1.10; gl_FragColor = vec4(pow(max(t, 0.), vec3(1. / 2.2)) * a, a); return;
+  }
   float nv = max(dot(N, V), 0.), F = .04 + .96 * pow(1. - nv, 5.); vec3 R = reflect(-V, N), L = normalize(vec3(-.55, .72, .50));
   float key = clamp(dot(N, L) * (1. - mat.w * .5) + mat.w * .5, 0., 1.), sky = .5 + .5 * N.y;
   vec3 light = warm * (key * 1.25 + .16 + .22 * sky + .18 * max(0., dot(N, normalize(vec3(.8, .1, .6))))) + low * (1. - sky) * .9;

@@ -33,7 +33,8 @@
     parts.push({ age: 0, vx: 0, vy: 0, turn: 0, spin: 0, ...p }); wake();
   }
   const FOIL = Array.from({ length: 24 }, (_, i) => `hsl(${TINT.hue + (i % 8) * 4} ${70 + i % 3 * 10}% ${30 + (i % 5) * 11}%)`);
-  /** The four-pointed star that stands for points. */
+  let film = null;
+  /** The four-pointed star that flies until the film of the currency is there. */
   const STAR = (() => { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = c.height = 64; const r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, `rgb(${TINT.star} / .85)`); r.addColorStop(.35, `rgb(${TINT.star} / .25)`); r.addColorStop(1, `rgb(${TINT.star} / 0)`); q.fillStyle = r; q.fillRect(0, 0, 64, 64); q.translate(32, 32); q.fillStyle = '#fffaf0'; q.beginPath(); q.moveTo(0, -26); for (const [x, y] of [[26, 0], [0, 26], [-26, 0], [0, -26]]) q.quadraticCurveTo(0, 0, x, y); q.fill(); return c; })();
   /** Words with their glow, blurred once. */
   function words(text, size, color) {
@@ -65,7 +66,8 @@
         const a = Math.min(1, k), m = a < .42 ? 0 : ((a - .42) / .58) ** 2.4, o = 1 - (1 - Math.min(1, a / .5)) ** 3, was = [p.x, p.y];
         p.x = (p.ox + (p.sx - p.ox) * o) * (1 - m) + p.to[0] * m; p.y = (p.oy + (p.sy - p.oy) * o) * (1 - m) + p.to[1] * m;
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55; g.strokeStyle = TINT.main; g.lineCap = 'round'; g.lineWidth = p.size * .14; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - (p.x - was[0]) * 3, p.y - (p.y - was[1]) * 3); g.stroke();
-        const s = p.size * (1 - .35 * m) * (.8 + .2 * Math.sin(p.age * 26 + p.lean)); g.globalAlpha = 1; g.drawImage(STAR, p.x - s, p.y - s, s * 2, s * 2);
+        const s = p.size * (1 - .35 * m) * (.8 + .2 * Math.sin(p.age * 26 + p.lean)); g.globalAlpha = 1;
+        if (film) { const c = film.height, i = Math.floor((p.age * 1.1 + p.lean) * film.width / c) % (film.width / c), r = s * 2.2; g.globalCompositeOperation = 'source-over'; g.drawImage(film, i * c, 0, c, c, p.x - r, p.y - r, r * 2, r * 2); } else g.drawImage(STAR, p.x - s, p.y - s, s * 2, s * 2);
         if (k >= 1) p.land();
       } else {
         // Foil and paper turn over as they fall, and catch the light when they face it
@@ -84,6 +86,8 @@
   const middle = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   root.Fx = {
     middle,
+    /** The currency while it turns once, as square pictures side by side. play.js makes it. It flies in place of the stars. */
+    film(canvas) { film = canvas; },
     sparks(x, y, n, power = 1, colors = TINT.sparks) {
       for (let i = 0; i < few(n); i++) { const a = rnd(0, TAU), v = rnd(120, 950) * power; add({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: rnd(.35, .95), size: rnd(1.2, 3.2), color: colors[i % colors.length] }); }
     },
@@ -96,7 +100,7 @@
     ring(x, y, size, color = TINT.main) { if (few(1)) add({ kind: 'ring', x, y, fall: 0, life: .7, size, color }); },
     /** Words made of light. */
     text(x, y, text, size, color = TINT.main) { if (!few(1)) return; const w = words(text, size, color); add({ kind: 'text', fall: 0, life: 1.25, ...w, x: Math.max(w.w / 2 - size * .4, Math.min(innerWidth - w.w / 2 + size * .4, x)), y }); },
-    /** Stars burst out and fly into the score. [land] hears about each one. */
+    /** The currency bursts out and flies into the score. [land] hears about each one. */
     fly(x, y, to, n, land) {
       if (!few(1)) { land(n - 1, n); return; }
       for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(50, 170); add({ kind: 'fly', fall: 0, x, y, ox: x, oy: y, sx: Math.max(16, Math.min(innerWidth - 16, x + Math.cos(a) * v)), sy: y + Math.sin(a) * v * .8 - 20, to, age: -i * .035, life: rnd(.8, 1), size: rnd(8, 15), lean: rnd(0, TAU), land: () => land(i, n) }); }

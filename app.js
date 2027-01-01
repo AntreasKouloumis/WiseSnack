@@ -1,4 +1,4 @@
-// The screen: a bowl that never runs out, the Grand Master beside it, the cookie in the air and the slip that was in it.
+// The screen: a bowl that never runs out, the Warrior Monk beside it, the cookie in the air and the slip that was in it.
 (function () {
   const { $, make, button, buzz } = Kit, { move, grow, rotX, rotY, rotZ, all, lin, surf, smooth, lathe, clamp, mix } = G3;
   const L = Logic, now = () => Date.now(), cap = (n) => n.toLocaleString('en-US');
@@ -67,9 +67,9 @@
     }
     G.draw(clock); return eye.end();
   }
-  /** The Grand Master in his own clothes. */
+  /** The Warrior Monk in the clothes from the wardrobe. */
   function master(cam, low) {
-    const list = [], D = Doll.maker(list, clock, calm.matches, (key, make) => G.mesh(`monk ${key}`, make)), m = game.feel(); Hero.figure(D, game.look(), { win: m.win, sad: m.sad, streak: 0, state: kit.state }); const M = all(cam, move(-1.40, low + .82, .1), rotY(18 + eye.x * 10), grow(.62));
+    const list = [], D = Doll.maker(list, clock, calm.matches, (key, make) => G.mesh(`monk ${key}`, make)), m = game.feel(); Hero.figure(D, game.look(), { win: m.win, sad: m.sad, streak: 0, state: kit.state, bare: true }); if (!D.ready) { eye.moving = true; return; } const M = all(cam, move(-1.40, low + .82, .1), rotY(18 + eye.x * 10), grow(.62));
     G.shadow(all(cam, move(-1.36, low + .10, -.6), grow(.95, .3, 1)), .5); for (const { mesh, M: own, ...how } of list) G.put(mesh, all(M, own), how); if (m.win > .02 || m.sad > .02) eye.moving = true;
   }
   Stage.add(frame);
@@ -163,7 +163,7 @@
   }
   function score() { const s = kit.state, n = L.count(s); $('points').textContent = Game.short(Game.wallet(Game.revive(s.game), L.earned(s)).have); $('count').textContent = `${cap(n)} read`; }
 
-  // ---- The Grand Master ----
+  // ---- The Warrior Monk ----
   const game = Play.open({
     hero: Hero, name: 'WiseSnack', place: $('heroSpot'), get: () => kit.state, save: () => kit.save(), now, lab: () => kit.lab, changed: () => { score(); eye.stir(); },
     sound: { key: () => Sound.key(), buy: () => Sound.pop(), win: () => Sound.fanfare(), no: () => Sound.no() },

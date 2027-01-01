@@ -55,14 +55,16 @@ dialog#play[open] { display: flex; flex-direction: column; } dialog#play::backdr
     const face = button('', '', () => { play('key'); show('streak'); }), small = make('canvas'), days = make('b'); face.id = 'hero'; small.setAttribute('aria-hidden', 'true'); face.append(small, days); place.append(face);
     // ---- The currency in the top bar. It turns over when the number beside it changes. ----
     const coinSpot = document.getElementById('coin'), sumSpot = document.getElementById('points'), coin = hero.money && coinSpot ? make('canvas') : null; let flip = 0, flipTo = 0;
-    if (coin) { coinSpot.append(coin); new MutationObserver(() => { if (performance.now() > 1500) flipTo = Math.min(flipTo + 180, flip + 540); stir(1200); }).observe(sumSpot, { childList: true, characterData: true, subtree: true }); }
+    if (coin) { coinSpot.append(coin); new MutationObserver(() => { if (performance.now() > 1500) flipTo = Math.min(flipTo + 180, flip + 540); stir(1200); }).observe(sumSpot, { childList: true, characterData: true, subtree: true });
+      // One turn on film, a picture per frame, for the effects that let it fly
+      if (root.Fx?.film) { const strip = make('canvas'), cell = make('canvas'), N = 20; cell.width = cell.height = 144; strip.width = N * 144; strip.height = 144; let i = 0; const shoot = () => { const done = Doll.paint(cell, (D) => hero.money(D), { low: hero.low, calm: true, tilt: 8, zoom: .9, shine: hero.shine || 1, turn: i * 360 / N }); if (done === null) requestAnimationFrame(shoot); if (!done) return; strip.getContext('2d').drawImage(cell, i * 144, 0); if (++i < N) requestAnimationFrame(shoot); else root.Fx.film(strip); }; setTimeout(shoot, 1200); } }
     const box = make('dialog'); box.id = 'play'; box.tabIndex = -1; box.setAttribute('aria-label', `${hero.name}, streak and wardrobe`); document.body.append(box); const toast = make('div'); toast.id = 'cheer'; toast.setAttribute('popover', 'manual'); toast.setAttribute('role', 'status'); document.body.append(toast);
     const info = () => ({ win: mood.win, sad: mood.sad, streak: view ? view.n : 0, state: get() });
     const draw = (canvas, wearing, opt = {}) => Doll.paint(canvas, (D) => hero.figure(D, wearing, opt.still ? { win: 0, sad: 0, streak: 0, state: get(), still: true } : info()), { low: hero.low, calm: calm.matches, time: opt.still ? 0 : performance.now() / 1000, ...opt });
     const big = make('canvas'), stage = make('div', 'stage'), tryRow = make('div', 'try'); big.setAttribute('role', 'img'); big.setAttribute('aria-label', hero.name); stage.append(big, tryRow);
     function frame(t) {
       running = 0; if (document.hidden) return; const dt = Math.min(.05, (t - last) / 1000 || .016); if (t - last > 30) { last = t; mood.win *= Math.exp(-1.1 * dt); mood.sad *= Math.exp(-.35 * dt); if (!drag) { spin *= Math.exp(-2 * dt); turn += spin * dt; turn += (0 - turn) * (1 - Math.exp(-1.2 * dt)) * (Math.abs(spin) < 20 ? 1 : 0); }
-        if (box.open) draw(big, { ...look, ...(trial ? { [trial.slot]: trial } : {}) }, { turn, ...(hero.view || {}) }); else if (scene.open) draw(scenePic, look, { turn: Math.sin(t / 1500) * 12, ...(hero.view || {}) }); else { draw(small, look, { turn: Math.sin(t / 1700) * 9, ...(hero.view || {}), ...(hero.small || {}) }); if (coin) { flip += (flipTo - flip) * (1 - Math.exp(-7 * dt)); if (flipTo - flip < .5 && flipTo >= 360) flip = flipTo %= 360; Doll.paint(coin, (D) => hero.money(D), { low: hero.low, calm: calm.matches, tilt: 8, zoom: 1.34, turn: (calm.matches ? 0 : flip) + Math.sin(t / 1500) * 16 }); } } }
+        if (box.open) draw(big, { ...look, ...(trial ? { [trial.slot]: trial } : {}) }, { turn, ...(hero.view || {}) }); else if (scene.open) draw(scenePic, look, { turn: Math.sin(t / 1500) * 12, ...(hero.view || {}) }); else { draw(small, look, { turn: Math.sin(t / 1700) * 9, ...(hero.view || {}), ...(hero.small || {}) }); if (coin) { flip += (flipTo - flip) * (1 - Math.exp(-7 * dt)); if (flipTo - flip < .5 && flipTo >= 360) flip = flipTo %= 360; Doll.paint(coin, (D) => hero.money(D), { low: hero.low, calm: calm.matches, tilt: 8, zoom: .9, shine: hero.shine || 1, turn: (calm.matches ? 0 : flip) + Math.sin(t / 1500) * 16 }); } } }
       if (box.open || scene.open || t < until) go();
     }
     const go = () => { if (!running && !document.hidden) running = requestAnimationFrame(frame); }, stir = (ms = 4000) => { until = Math.max(until, performance.now() + (calm.matches ? 60 : ms)); go(); };
@@ -87,7 +89,7 @@ dialog#play[open] { display: flex; flex-direction: column; } dialog#play::backdr
     function cheer(title, text, pay, item) { wins.push([title, text, pay, item]); if (!cheering) nextWin(); }
     function nextWin() {
       const w = wins.shift(); if (!w) { cheering = 0; if (toast.matches(':popover-open')) toast.hidePopover(); return; } const [title, text, pay, item] = w, words = make('div'), pic = make('canvas'); words.append(make('b', '', title), make('span', '', text)); toast.replaceChildren(pic, words, make('em', '', pay ? `+${G.short(pay)}` : ''));
-      if (toast.matches(':popover-open')) toast.hidePopover(); toast.showPopover(); if (item) thumb(pic, item); else draw(pic, look, { still: true, ...(hero.view || {}) }); play('win'); mood.win = 1; stir(5000); cheering = setTimeout(nextWin, 3600);
+      if (toast.matches(':popover-open')) toast.hidePopover(); toast.showPopover(); if (item) later(pic, item); else draw(pic, look, { still: true, ...(hero.view || {}) }); play('win'); mood.win = 1; stir(5000); cheering = setTimeout(nextWin, 3600);
     }
     /** Call after every change: counts the streak, gives achievements and draws the character. */
     function update() {
@@ -109,10 +111,10 @@ dialog#play[open] { display: flex; flex-direction: column; } dialog#play::backdr
     /** A change in here, which can be taken back for six seconds. */
     function change(act, text) { const s = get(), before = structuredClone(s.game); if (act(s.game) === false) { play('no'); return false; } step = [before, structuredClone(s.game)]; clearTimeout(stepTimer); stepTimer = setTimeout(settle, 6000); undoRow.hidden = false; undoRow.replaceChildren(make('span', '', text), button('Undo', '', () => { if (!step) return; G.undo(get().game, ...step, now()); settle(); play('key'); save(); update(); changed(); })); save(); update(); changed(); return true; }
     // Pictures are painted one per frame, so the window opens at once
-    let queue = [], painting = 0; const paintNext = () => { painting = 0; const x = queue.shift(); if (!x) return; if (x[0].isConnected) thumb(...x); if (queue.length) painting = requestAnimationFrame(paintNext); }, later = (c, it) => { queue.push([c, it]); if (!painting) painting = requestAnimationFrame(paintNext); return c; };
-    function thumb(canvas, item) { const at = hero.slots.find((x) => x.id === item.slot).view || {}; draw(canvas, { ...look, [item.slot]: item }, { still: true, ...at, ...(item.view || {}) }); }
+    let queue = [], painting = 0; const paintNext = () => { painting = 0; const x = queue.shift(); if (!x) return; if (x[0].isConnected && thumb(...x) === null) queue.unshift(x); if (queue.length) painting = requestAnimationFrame(paintNext); }, later = (c, it) => { queue.push([c, it]); if (!painting) painting = requestAnimationFrame(paintNext); return c; };
+    function thumb(canvas, item) { const at = hero.slots.find((x) => x.id === item.slot).view || {}; return draw(canvas, { ...look, [item.slot]: item }, { still: true, ...at, ...(item.view || {}) }); }
     function fill() {
-      const w = wallet(); title.replaceChildren(make('b', '', G.short(w.have)), make('span', '', hero.coin)); title.title = `${w.have.toLocaleString('en-US')} ${hero.coin}`; for (const b of tabs.children) b.setAttribute('aria-selected', b.dataset.tab === tab); queue = []; const at = sheet.scrollTop;
+      const w = wallet(); title.replaceChildren(make('b', '', G.short(w.have)), make('span', '', hero.coin)); title.title = `${w.have.toLocaleString('en-US')} ${hero.coin}`; for (const b of tabs.children) b.setAttribute('aria-selected', b.dataset.tab === tab); queue = queue.filter(([c]) => !sheet.contains(c)); const at = sheet.scrollTop;
       sheet.replaceChildren(...{ streak: streakPage, wear: wearPage, badges: badgePage }[tab](w)); sheet.scrollTop = at; drawTry(w);
     }
     function streakPage(w) {

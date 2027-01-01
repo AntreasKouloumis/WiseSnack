@@ -4,7 +4,7 @@
 
 **Answer lies within, the cookie that is.**
 
-Sharing knowledge is illegal, because only the AI is allowed to be right. You are the grand master of the last wise monks, and you smuggle what you know about a good life in fortune cookies.
+Sharing knowledge is illegal, because only the AI is allowed to be right. You are the warrior monk, last of the wise ones, and you smuggle what you know about a good life in fortune cookies.
 
 WiseSnack is an endless bowl of fortune cookies. Crack one, read it, bake one of your own and pass it on.
 
@@ -30,9 +30,9 @@ WiseSnack is an endless bowl of fortune cookies. Crack one, read it, bake one of
 - **Pass on** shows a code that another WiseSnack scans, or copies the line with a link. The link holds the cookie itself, so no server ever sees it. On the PC, paste such a link where you write your own.
 - The shelf keeps the slips you like, the ones you wrote and the Truths you found.
 
-## The Grand Master
+## The Warrior Monk
 
-The Grand Master sits beside the bowl. Tap the small one at the top for the streak, the year, the wardrobe and the achievements.
+The Warrior Monk stands beside the bowl. Tap the small one at the top for the streak, the year, the wardrobe and the achievements.
 
 - **Daily goal:** read or write one cookie. Every day you reach it, your streak grows by one.
 - **Vow of Silence:** a freeze for 400 crumbs. It covers a missed day by itself, or you set it ahead for a holiday. You start with one, every tenth streak day adds one, and you can hold three.
@@ -75,7 +75,7 @@ Choose **Pair a phone** in the settings on the PC, under **Phone app**. Then cho
 | `logic.js` | Cookies, fakes, The Circle, smuggling, crumbs and merging, without any screen code |
 | `fortunes.js` | The lines in the cookies, the Forbidden Truths and the fakes |
 | `game.js`, `play.js`, `doll.js` | What all VitaGrade apps share: streak, freezes, heat map, wallet and achievements, the window that shows them, and the 3D character |
-| `hero.js` | The Grand Master, the wardrobe and the achievements |
+| `hero.js` | The Warrior Monk, the wardrobe and the achievements |
 | `kit.js` | Storage, Undo, settings, test lab and pairing |
 | `app.js` | The bowl, the slip, the writing, the smuggling and the shelf |
 | `gl.js`, `fx.js`, `audio.js` | The 3D renderer, the frame loop with its particles, and the sound |
